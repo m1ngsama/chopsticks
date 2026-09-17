@@ -10,6 +10,7 @@ const HOLD_MS = 1500
 
 var labels: dict<number> = {}
 var hold_timer = 0
+var focused: list<number> = []
 var busy = false
 
 def Wanted(id: number): bool
@@ -112,11 +113,20 @@ export def Refresh()
   endtry
 enddef
 
-export def Flash()
+def Reveal()
+  var here = [win_getid(), bufnr()]
+  if !Wanted(here[0]) || here == focused
+    return
+  endif
+  focused = here
   timer_stop(hold_timer)
   hold_timer = timer_start(HOLD_MS, (_) => {
     hold_timer = 0
     Prune([])
   })
   Refresh()
+enddef
+
+export def Flash()
+  timer_start(0, (_) => Reveal())
 enddef

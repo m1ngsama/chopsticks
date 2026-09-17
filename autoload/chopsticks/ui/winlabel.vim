@@ -6,9 +6,10 @@ import autoload 'chopsticks/ui/text.vim'
 const ZINDEX = 30
 const MAX_WIDTH = 40
 const MIN_WIDTH = 12
+const HOLD_MS = 1500
 
 var labels: dict<number> = {}
-var modified: dict<number> = {}
+var hold_timer = 0
 var busy = false
 
 def Wanted(id: number): bool
@@ -58,8 +59,18 @@ def Show(id: number): bool
   return true
 enddef
 
+def Prune(live: list<string>)
+  for key in keys(labels)
+    var tab = win_id2tabwin(str2nr(key))[0]
+    if index(live, key) < 0 && (tab == 0 || tab == tabpagenr())
+      popup_close(labels[key])
+      remove(labels, key)
+    endif
+  endfor
+enddef
+
 export def Refresh()
-  if busy
+  if busy || hold_timer == 0
     return
   endif
   var labelable = range(1, winnr('$'))->filter((_, nr) => Wanted(win_getid(nr)))
@@ -72,24 +83,17 @@ export def Refresh()
         live->add(string(id))
       endif
     endfor
-    for key in keys(labels)
-      var tab = win_id2tabwin(str2nr(key))[0]
-      if index(live, key) < 0 && (tab == 0 || tab == tabpagenr())
-        popup_close(labels[key])
-        remove(labels, key)
-      endif
-    endfor
+    Prune(live)
   finally
     busy = false
   endtry
 enddef
 
-export def OnTextChanged()
-  var key = string(bufnr('%'))
-  var state = &modified ? 1 : 0
-  if get(modified, key, -1) == state
-    return
-  endif
-  modified[key] = state
+export def Flash()
+  timer_stop(hold_timer)
+  hold_timer = timer_start(HOLD_MS, (_) => {
+    hold_timer = 0
+    Prune([])
+  })
   Refresh()
 enddef

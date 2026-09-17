@@ -310,9 +310,8 @@ augroup ChopsticksInterface
     autocmd BufEnter * if &filetype ==# 'chopsticks-dashboard' | call chopsticks#ui#dashboard#Enter() | call chopsticks#ui#dashboard#Render() | endif
     autocmd WinEnter,BufWinEnter * if &filetype ==# 'chopsticks-dashboard' | call chopsticks#ui#dashboard#Focus(v:true) | endif
     autocmd WinLeave * if &filetype ==# 'chopsticks-dashboard' | call chopsticks#ui#dashboard#Focus(v:false) | endif
-    autocmd WinEnter,WinLeave,WinNew,WinClosed,BufEnter,BufWritePost * call chopsticks#ui#winlabel#Refresh()
-    autocmd WinScrolled,WinResized,VimResized * call chopsticks#ui#winlabel#Refresh()
-    autocmd TextChanged,TextChangedI * call chopsticks#ui#winlabel#OnTextChanged()
+    autocmd WinEnter,WinClosed,BufEnter * call chopsticks#ui#winlabel#Flash()
+    autocmd WinResized,VimResized * call chopsticks#ui#winlabel#Refresh()
     autocmd TextYankPost * call chopsticks#ui#motion#Yanked()
     autocmd CursorMoved * call chopsticks#ui#motion#Moved()
     autocmd VimEnter,WinEnter,BufWinEnter,InsertEnter,InsertLeave * call chopsticks#ui#motion#Focus()

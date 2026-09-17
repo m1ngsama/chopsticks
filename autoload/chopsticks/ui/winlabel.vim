@@ -21,24 +21,45 @@ def Wanted(id: number): bool
   return kind ==# '' || kind ==# 'terminal' || kind ==# 'help'
 enddef
 
-def Text(id: number, width: number): string
+def Names(paths: list<string>): dict<string>
+  var unique = copy(paths)->sort()->uniq()
+  var parts = unique->mapnew((_, path) => split(path, '/'))
+  var depths = unique->mapnew((_, _) => 1)
+  var shown = parts->mapnew((_, part) => part[-1])
+  var clashing = [0]
+  while !empty(clashing)
+    clashing = range(len(unique))->filter((i, _) =>
+      count(shown, shown[i]) > 1 && depths[i] < len(parts[i]))
+    for i in clashing
+      depths[i] += 1
+      shown[i] = join(parts[i][-depths[i] :], '/')
+    endfor
+  endwhile
+  var names: dict<string> = {}
+  for i in range(len(unique))
+    names[unique[i]] = shown[i]
+  endfor
+  return names
+enddef
+
+def Text(id: number, width: number, names: dict<string>): string
   var buf = winbufnr(id)
   var name = bufname(buf)
   var label = icons.FileIcon(name)
-    .. (empty(name) ? '[No Name]' : fnamemodify(name, ':t'))
+    .. (empty(name) ? '[No Name]' : names[fnamemodify(name, ':p')])
   if getbufvar(buf, '&modified')
     label ..= ' [+]'
   endif
   return ' ' .. text.Truncate(label, min([MAX_WIDTH, width - 2])) .. ' '
 enddef
 
-def Show(id: number): bool
+def Show(id: number, names: dict<string>): bool
   var pos = win_screenpos(id)
   var width = winwidth(id)
   if pos == [0, 0] || width < MIN_WIDTH
     return false
   endif
-  var body = Text(id, width)
+  var body = Text(id, width, names)
   var column = pos[1] + width - strwidth(body)
   var group = id == win_getid() ? 'ChopWinLabel' : 'ChopWinLabelNC'
   var key = string(id)
@@ -74,12 +95,14 @@ export def Refresh()
     return
   endif
   var labelable = range(1, winnr('$'))->filter((_, nr) => Wanted(win_getid(nr)))
+  var names = Names(labelable->mapnew((_, nr) => bufname(winbufnr(nr)))
+    ->filter((_, name) => !empty(name))->map((_, name) => fnamemodify(name, ':p')))
   busy = true
   try
     var live: list<string> = []
     for nr in len(labelable) < 2 ? [] : labelable
       var id = win_getid(nr)
-      if Show(id)
+      if Show(id, names)
         live->add(string(id))
       endif
     endfor
